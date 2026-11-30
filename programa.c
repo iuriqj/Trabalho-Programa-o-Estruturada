@@ -2,6 +2,8 @@
 #include<stdlib.h>
 #include<string.h>
 #include<locale.h>
+#include<math.h>
+#include<time.h>
 
 //função que apague a tela anterior
 #ifdef _WIN32
@@ -12,54 +14,122 @@
 
 #define T 25
 
+//identificador para cada tipo de funcao
+#define AFIM_CRESCENTE 1
+#define AFIM_DECRESCENTE 2
+#define QUADRATICA_CIMA 3
+#define QUADRATICA_BAIXO 4
+#define EXPONENCIAL_CRESCENTE 5
+#define EXPONENCIAL_DECRESCENTE 6
+
+struct funcao{
+    int tipo;
+    int qtd_pontos;
+    float (*pontos)[2]; // ponteiro para arrays de 2 posições (x,y)
+    char desc[180];
+};
+
 //prototipos
 int menu_inicio();
 
-int menu_jogo();
+void imprimir_regras();
+
+int menu_jogo(struct funcao funcao, int alternativas[4], int menu_jogo);
 
 void limpa_buffer();
 
 void limpa();
 
-void imprime_plano(int pontos_x[], int pontos_y[], int qtd_pontos);
+void imprime_plano(float (*pontos)[2], int qtd_pontos);
 
-void correcao(int op2,char resposta[],int *score_pontos);
+int correcao(int alternativa, int indice_correta);
+
+void imprime_tabela(float (*pontos)[2], int qtd_pontos);
+
+int sortear(int min, int max);
+
+int sortear_alternativas(int tipo_funcao, int alternativas[4]);
+
+void gerar_funcao_afim(struct funcao *funcao);
+
+void gerar_funcao_quadratica(struct funcao *funcao);
+
+void gerar_funcao_exponencial(struct funcao *funcao);
 
 //main, corpo do código
 int main(){
-    int op1,op2,score_pontos=0;
-    char resposta[30]={'\0'};
-    
+    struct funcao funcao = {.tipo = -1, .desc = {0}, .pontos = NULL, .qtd_pontos = 0};
+
+    int op1,op2,score=0, maior_score = 0, alternativas[4], alternativa_correta, num_dicas = 0, funcao_sorteada;
+
+    srand(time(NULL));
     setlocale(LC_ALL, "Portuguese"); //tradução para os textos aceitarem os acentos da lingua portuguesa 
-    
+
+    imprimir_regras();
+
 //loop do jogo
     do{
+        limpa();
         op1=menu_inicio();
-        
-        switch(op1){
-//o jogo acontece dentro do caso 1 do main
-		    case 1:
-            	do{
-					op2=menu_jogo();
-                	
-                	correcao(op2,resposta,&score_pontos);
-                    limpa();
+
+        switch(op1){//o jogo acontece dentro do caso 1 do main
+            case 1:
+                score = 0;
+
+                do{
+                    if(num_dicas == 0){
+                        funcao_sorteada = sortear(1, 3);
+
+                        switch(funcao_sorteada){
+                            case 1:
+                                gerar_funcao_afim(&funcao);
+                            break;
+                            case 2:
+                                gerar_funcao_quadratica(&funcao);
+                            break;
+                            case 3:
+                                gerar_funcao_exponencial(&funcao);
+                            break;
+                        }
+
+                        alternativa_correta = sortear_alternativas(funcao.tipo, alternativas);
+                    }
+
+                    op2 = menu_jogo(funcao, alternativas, num_dicas);
+
+                    if(op2 != 0){
+                        if(correcao(op2, alternativa_correta)){
+                            score = score + (4 - num_dicas);
+                            num_dicas = 0;
+
+                            if(score > maior_score){
+                                maior_score = score;
+                            }
+                        }else{
+                            num_dicas++;
+                        }
+                    }
+
                 }while(op2!=0);
             break;
             case 2:
-               	//função do score ou seu calculo aqui no main
+                printf("Ultimo score: %d\nMaior score: %d\n", score, maior_score);
+                printf("\n\tPressione ENTER para continuar.\n ");
+
+                getchar();
+            break;
+            case 3:
+                imprimir_regras();
             break;
             case 0:
                 printf("\nJogo encerrado!\n"); //encerramento do programa 
             break;
             default:
                 printf("\nAlternativa invalida.\n"); //segurança obrigatória para não quebrar o código 
-                printf("\n\tPrecione ENTER para continuar.\n ");
-                
-				getchar();
+                printf("\n\tPressione ENTER para continuar.\n ");
 
-				limpa();
-    	}
+                getchar();
+        }
 	}while(op1!=0);
 	
     return 0;
@@ -75,178 +145,313 @@ void limpa_buffer(){
 	while ((aux = getchar()) != '\n' && aux != EOF); 
 }
 
+//sorteia um numero aleatório no intervalo [min, max]
+int sortear(int min, int max){
+    return rand() % (max - min + 1) + min;
+}
+
 //menu para iniciar o jogo e ver score
 int menu_inicio(){
-    int alternativa,aux;
-    
+    int alternativa;
+
     printf("\n\n\n");
-    printf("%115s\n","MATHGUESSER"); //nome do jogo
-    printf("%190s\n","Neste jogo, o objetivo é observar um plano cartesiano e identificar a qual tipo de função aquela distribuição de pares ordenados corresponde entre uma função linear e uma função quadráticas.\n"); //descrição do jogo
-    printf("\n\tPrecione ENTER para continuar.\n "); //tempo do usuário ler a descrição
-    
-	getchar();
-    
-    limpa();
-    
+
     printf("\t\tMATHGUESSER\n"); //tela inicial do jogo
     printf("\n1 - INICIAR");
     printf("\n2 - SCORE");
+    printf("\n3 - REGRAS");
     printf("\n0 - SAIR");
     printf("\nAlternativa: ");
-    
-	scanf("%d",&alternativa);
-    
-	limpa_buffer();
+
+    scanf("%d",&alternativa);
+
+    limpa_buffer();
     limpa();
-    
-	return alternativa;
+
+    return alternativa;
 }
 
-void correcao(int op2, char resposta[],int *score_pontos){
-    switch(op2){
-        //verifivação de respostas do usuário 
-        case 1:
-            if(strcmp("Linear crescente",resposta)==0){
-                printf("\nCorreto!\n");
-                
-                score_pontos++;
-            }else{
-                printf("\nIncorreto!\n");
-        	}
-                        
-			printf("\n\tPrecione ENTER para continuar.\n "); 
-                        
-			getchar();
-                        	
-        break;
-        case 2:
-            if(strcmp("Linear decrescente",resposta)==0){
-                printf("\nCorreto!\n");
-                
-                score_pontos++;
-            }else{ 
-            	printf("\nIncorreto!\n");
-            }
-                           
-		    printf("\n\tPrecione ENTER para continuar.\n "); 
-                           
-		    getchar();
-                            
-        break;
-        case 3:
-            if(strcmp("Quadratica crescente",resposta)==0){
-                printf("\nCorreto!\n");
-                
-                score_pontos++;
-            }else{ 
-            	printf("\nIncorreto!\n");
-            }
-                          
-            printf("\n\tPrecione ENTER para continuar.\n");
-                           
-		    getchar();
-                        	
-        break;
-        case 4:
-            if(strcmp("Quadratica decrescente",resposta)==0){
-                printf("\nCorreto!\n");
-                
-                score_pontos++;
-            }else{ 
-            	printf("\nIncorreto!\n");
-            }
-                           
-            printf("\n\tPrecione ENTER para continuar.\n ");
-                           
-            getchar();
-                        	
-        break;
-		case 0:
-	        limpa();
-            
-        	printf("\n\tSaindo...\n"); //Volta para a função menu_inicio
-        	printf("\n\tPrecione ENTER para continuar.\n ");
-                       
-        	getchar();
-                            
-        break;
-        default:
-            printf("\nResposta invalida.\n"); //Nao aceita respostas sem sentido 
-            printf("\n\tPrecione ENTER para continuar.\n "); 
-                         
-            getchar();
+void imprimir_regras(){
+    printf("t\tMATHGUESSER\n");
+    printf("\tCOMO O JOGO FUNCIONA?\n\tInicialmente, você reberá o gráfico de uma função no plano cartesiano e quatro alternativas, seu objetivo é analisar essa função e dizer qual das alternativas corresponde a seu tipo.\n\tCaso a alternativa escolhida esteja correta, o jogo segue para a próxima rodada, do contrário, você receberá uma dica.\n\n");
+    printf("\tTIPOS DE FUNÇÃO\n\tFunção afim (crescente e decrescente)\n\tFunção quadratica (vértice voltado para cima e vértice voltado para baixo)\n\tFunção exponencial (crescente e decrescente)\n\n");
+    printf("\tSISTEMA DE DICAS\n\tVocê pode receber até duas dicas por rodada, sendo elas:\n\t 1 - TABELA: uma tabela com os valores de x e y;\n\t 2 - DESCRIÇÃO: um breve texto que descreve o tipo da da função.\n\n");
+    printf("\tSISTEMA DE PONTOS\n\tQuanto menos dicas você usa, mais pontos você ganha por acerto.\n\n");
+
+    printf("Pressione ENTER para continuar.\n");
+    getchar();
+}
+
+int correcao(int alternativa, int indice_correta){
+    int resultado;
+
+    if((alternativa - 1) == indice_correta){
+        printf("Correto!\n");
+
+        resultado = 1;
+    }else{
+        printf("Incorreto!\n");
+
+        resultado = 0;
     }
+
+    printf("\t\tPressione ENTER para continuar.\n ");
+    getchar();
+
+    return resultado;
 }
 
-//menu de intereção do usuário com o jogo e impressão dos planos
-int menu_jogo(){
-    int opcao;
-    int x[] = {-3,-2,-1,0,1};
-    int y[] = {3,2,0,2,3};
-    int qtd = 5;
-    
-    //fazer um if aqui ou na função de impressão para só imprimir ou receber novos valores para o gráfico após o usuário acertar 
-    imprime_plano(x,y,qtd);
-    
-	printf("\n");
-    printf("\nQual das alternativas abaixo representa o plano ilustrado?");
-    printf("\n1 - Linear crescente");
-    printf("\n2 - Linear decrescente");
-    printf("\n3 - Quadratica crescente");
-    printf("\n4 - Quadratica decrescente");
+int sortear_alternativas(int tipo_correto, int alternativas[4]){ //parametros: o tipo da função que será avaliada e um array com as alternativas
+    int indice_correta = sortear(0, 3), i, j = 0, ja_sorteado;
+
+    alternativas[indice_correta] = tipo_correto;
+
+    for(i = 0; i < 4; i++){
+        if(i != indice_correta){
+            do{
+                alternativas[i] = sortear(1, 6);
+
+                ja_sorteado = 0;
+
+                if(alternativas[i]){
+                    for(j = 0; j < i; j++){
+                        if(alternativas[i] == alternativas[j]){
+                            ja_sorteado = 1;
+                            j = i;
+                        }
+                    }
+                }
+            }while(alternativas[i] == tipo_correto || ja_sorteado);
+        }
+    }
+
+    return indice_correta;
+}
+
+//menu de interação do usuário com o jogo e impressão dos planos
+int menu_jogo(struct funcao funcao, int alternativas[4], int num_dicas){
+    int opcao, i;
+
+    imprime_plano(funcao.pontos, funcao.qtd_pontos);
+
+    if(num_dicas > 0){
+        imprime_tabela(funcao.pontos, funcao.qtd_pontos); //primeira dica (tabela de valores)
+
+        if(num_dicas > 1){
+            printf("%s\n\n", funcao.desc); //segunda dica (descirção da função)
+        }
+    }
+
+    for(i = 0; i < 4; i++){
+        printf("\n%d - ", i+1);
+
+        switch(alternativas[i]){
+            case AFIM_CRESCENTE:
+                printf("Função afim crescente");
+            break;
+            case AFIM_DECRESCENTE:
+                printf("Função afim decrescente");
+            break;
+            case QUADRATICA_CIMA:
+                printf("Função quadratica com concavidade para cima");
+            break;
+            case QUADRATICA_BAIXO:
+                printf("Função quadratica com concavidade para baixo");
+            break;
+            case EXPONENCIAL_CRESCENTE:
+                printf("Função exponencial crescente");
+            break;
+            case EXPONENCIAL_DECRESCENTE:
+                printf("Função exponencial decrescente");
+            break;
+        }
+    }
+
+    printf("\n");
+
     printf("\n0 - SAIR");
     printf("\nResposta: ");
 	
 	scanf("%d",&opcao);
 	
 	limpa_buffer();
-    
+    limpa();
+
 	return opcao;
 }
 
-//funcao do plano cartesiano
-//recebe como parametro um vetor para valores de x e um para valores de y, no qual x[i] e y[i] formará um dos pontos no plano.
-void imprime_plano(int pontos_x[], int pontos_y[], int qtd_pontos){ //assinatura da funcao com 3 parametros, vetores de x e y com tamanho n
-    int l, c, i, x = 0, y = 0, eh_igual_ponto;
+// primeira dica que o usuário receberá
+void imprime_tabela(float (*pontos)[2], int qtd_pontos){
+    int i;
 
-    for (l = 0; l < T; l++){
-        for (c = 0; c < T; c++){
-            x = c - (T-1)/2;       //centralizacao da matriz tornando o centro dela em (0,0)
-            y = (T-1)/2 - l;              
+    printf("\t+----------+----------+\n");
+    printf("\t|%5s%-5s|%5s%-5s|\n", "X", "", "Y", "");
+    printf("\t+----------+----------+\n");
+
+    for(i = 0; i < qtd_pontos; i++){
+        printf("\t|%9.4f%-1s|%9.4f%-1s|\n", pontos[i][0], "", pontos[i][1], "");
+    }
+
+    printf("\t+----------+----------+\n");
+}
+
+/*
+ * Todas funções para gerar pontos seguem o seguinte padrão:
+ * - Definem um valor para os coeficientes da função
+ * - Definem um intervalo para os valores de x
+ * - Calculam os valores de y para cada valor de x dentro desse intervalo
+ * - Definem a dica textual que será dada aos jogadores
+*/
+//formato: f(x) = ax + b
+void gerar_funcao_afim(struct funcao *funcao){
+    int a, b, min, max, i;
+
+    //sorteando valores para os coeficientes a e b
+    do{
+        a = sortear(-5, 5);
+    }while(a == 0); //evitando que 'a' seja igual a zero
+
+    b = sortear(-5, 5);
+
+    //gerando o intervalo de valores para x [-max, max]
+    max = sortear(1, 8);
+    min = 0 - max;
+
+    funcao->qtd_pontos = max * 2 + 1; // os pontos vão de min até max, passando pelo ponto (0,y)
+    funcao->pontos = realloc(funcao->pontos, sizeof(*funcao->pontos) * funcao->qtd_pontos);
+
+    //calculando os valores de y para cada x no intervalo definido anteriormente 
+    for(i = 0; i < funcao->qtd_pontos; i++){
+        funcao->pontos[i][0] = min + i;
+        funcao->pontos[i][1] = a*funcao->pontos[i][0] + b;
+    }
+
+    //definindo o tipo e a descrição da função
+    if(a > 0){
+        funcao->tipo = AFIM_CRESCENTE;
+        strcpy(funcao->desc, "É uma função cujo gráfico é uma reta que forma um ângulo agudo em relação ao eixo x positivo");
+    }else{
+        funcao->tipo = AFIM_DECRESCENTE;
+        strcpy(funcao->desc, "É uma função cujo gráfico é uma reta que forma um ângulo obtuso em relação ao eixo x positivo");
+    }
+
+}
+
+//formato: f(x) = a(x - r1)(x - r2)
+void gerar_funcao_quadratica(struct funcao *funcao){
+    int a, r1, r2;
+    int min = -5, max = 5, i;
+
+    do{
+        a = sortear(-2, 2);
+    }while(a == 0);
+
+    /*
+     * A fim de evitar a impressão de funções que possam confundir o jogador,
+     * são gerados, aleatoriamente, dois valores para as raízes da função.
+    */
+
+    r1 = sortear(-3, 3);
+
+    do{
+        r2 = sortear(-3, 3);
+    }while((r2 + 1) == r1 || (r2 - 1) == r1); // garantindo um espaço entre os pontos r1 e r2
+
+    funcao->qtd_pontos = max * 2 + 1;
+    funcao->pontos = realloc(funcao->pontos, sizeof(*funcao->pontos) * funcao->qtd_pontos);
+
+    for(i = 0; i < funcao->qtd_pontos; i++){
+        funcao->pontos[i][0] = min + i;
+        funcao->pontos[i][1] = a*(funcao->pontos[i][0] - r1)*(funcao->pontos[i][0] - r2);
+    }
+
+    if(a > 0){
+        funcao->tipo = QUADRATICA_CIMA;
+        strcpy(funcao->desc, "É uma função cujo gráfico forma curvas, chamadas de parábolas, contendo um ponto mínimo");
+    }else{
+        funcao->tipo = QUADRATICA_BAIXO;
+        strcpy(funcao->desc, "É uma função cujo gráfico forma curvas, chamadas de parábolas, contendo um ponto máximo");
+    }
+}
+
+
+//formato: f(x) = a^x
+void gerar_funcao_exponencial(struct funcao *funcao){
+    float a;
+    int max, min, i;
+
+    /*
+    * evitando que 'a' caia no intervalo [0.7, 1.3],
+    * pois esses valores formam gráficos que podem ser confusos para o usuário
+    */
+    do{
+        a = sortear(1, 20);
+    }while(a > 6.0 && a < 14.0);
+
+    a = a/10;
+
+    max = 5;
+    min = 0 - max;
+
+    funcao->qtd_pontos = max * 2 + 1;
+    funcao->pontos = realloc(funcao->pontos, sizeof(*funcao->pontos) * funcao->qtd_pontos);
+
+    for(i = 0; i < funcao->qtd_pontos; i++){
+        funcao->pontos[i][0] = min + i;
+        funcao->pontos[i][1] = pow(a, funcao->pontos[i][0]);
+    }
+
+    if(a < 1.0){
+        funcao->tipo = EXPONENCIAL_DECRESCENTE;
+        strcpy(funcao->desc,"Uma função cujo gráfico forma uma curva que intercepta o eixo y no ponto (0,1). Quanto maior o valor de x, menor o valor de y");
+    }else{
+        funcao->tipo = EXPONENCIAL_CRESCENTE;
+        strcpy(funcao->desc,"Uma função cujo gráfico forma uma curva que intercepta o eixo y no ponto (0,1). Quanto maior o valor de x, maior o valor de y");
+    }
+
+}
+
+//funcao do plano cartesiano
+//recebe como parametro um ponteiro de vetor e a quantidade de pontos
+void imprime_plano(float (*pontos)[2], int qtd_pontos){
+    const int centro = (T-1)/2;
+    int linha, coluna, i, x = 0, y = 0, eh_igual_ponto;
+
+    for (linha = 0; linha < T; linha++){
+        for (coluna = 0; coluna < T; coluna++){
+            x = coluna - centro;       //centralizacao da matriz tornando o centro dela em (0,0)
+            y = centro - linha;
 
             eh_igual_ponto = 0;     // inicializa variavel, neste caso é falso
-            
+
             for (i = 0; i < qtd_pontos; i++){
-                if (pontos_x[i] == x && pontos_y[i] == y){
+                if ((int) pontos[i][0] == x && (int) pontos[i][1] == y){
                     eh_igual_ponto = 1;     // altera o valor para 1
                     i = qtd_pontos;        // encerra o loop, pois o ponto ja foi encontrado
                 }
             }
+
             if (eh_igual_ponto){    // valor é igual a um, entao condicao eh verdadeira
                 printf(" * ");   // teste prioridade, caso nao for este testa os outros
-            }
-            else if (l == (T-1)/2 && c == (T-1)/2){
-                printf(" + ");
-            }
-            else if (l == (T-1)/2 && c == 0){
-                printf("<--");
-            }
-            else if (l == (T-1)/2 && c == T-1){
-                printf("-->");
-            }
-            else if (l == 0 && c == (T-1)/2){
-                printf(" ^ ");
-            }
-            else if (l == T-1 && c == (T-1)/2){
-                printf(" v ");
-            }
-            else if (l == (T-1)/2){
-                printf("---");
-            }
-            else if (c == (T-1)/2){
-                printf(" | ");
-            }
-            else{
+            }else if (linha == centro){
+                if(coluna == centro){
+                    printf(" + ");
+                }else if(coluna == 0){
+                    printf("<--");
+                }else if(coluna == T-1){
+                    printf("-->");
+                }else{
+                    printf("---");
+                }
+            }else if(coluna == centro){
+                if(linha == 0){
+                    printf(" ^ ");
+                }else if(linha == T-1){
+                    printf(" v ");
+                }else{
+                    printf(" | ");
+                }
+            }else{
                 printf(" . ");
             }
         }
