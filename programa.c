@@ -119,18 +119,22 @@ int main(){
                     }
 
                     if(op2 == 0){
-                        if(score / cont == 4){
-                            printf("\n\tIncrível! Você obteve a pontuação máxima de %d pontos, em uma sequência de %d questões!\n",score,cont);
-                        }
+                        if(cont !=  0){
+                            if(score / cont == 4){
+                                printf("\n\tIncrível! Você obteve a pontuação máxima de %d pontos, em uma sequência de %d questões!\n",score,cont);
+                            }
 
-                        if(score / cont != 4 && score / cont >= 3){
-                            printf("\n\tMuito bem! Você obteve uma pontuação de %d pontos, em uma sequência de %d questões.\n",score,cont);
-                        }
+                            if(score / cont != 4 && score / cont >= 3){
+                                printf("\n\tMuito bem! Você obteve uma pontuação de %d pontos, em uma sequência de %d questões.\n",score,cont);
+                            }
 
-                        if(score / cont < 3){
-                            printf("\n\tEsta no caminho certo, não desista! Você obteve uma pontuação de %d pontos, em uma sequência de %d questões.\n",score,cont);
+                            if(score / cont < 3){
+                                printf("\n\tEsta no caminho certo, não desista! Você obteve uma pontuação de %d pontos, em uma sequência de %d questões.\n",score,cont);
+                            }
                         }
-
+                        if(cont == 0){
+                            printf("\nSequência encerrada sem tentativas.\n");
+                        }
                         printf("\n\tPressione ENTER para continuar.\n");
 
                         getchar();
@@ -211,7 +215,7 @@ void imprimir_regras(){  //imprime a descrição do jogo e as regras do jogo par
     printf("\tCOMO O JOGO FUNCIONA?\n\tInicialmente, você reberá o gráfico de uma função no plano cartesiano e quatro alternativas, seu objetivo é analisar essa função e dizer qual das alternativas corresponde a seu tipo.\n\tCaso a alternativa escolhida esteja correta, o jogo segue para a próxima rodada, do contrário, você receberá uma dica.\n\n");
     printf("\tTIPOS DE FUNÇÃO\n\tFunção afim (crescente e decrescente)\n\tFunção quadratica (vértice voltado para cima e vértice voltado para baixo)\n\tFunção exponencial (crescente e decrescente)\n\n");
     printf("\tSISTEMA DE DICAS\n\tVocê pode receber até duas dicas por rodada, sendo elas:\n\t 1 - TABELA: uma tabela com os valores de x e y;\n\t 2 - DESCRIÇÃO: um breve texto que descreve o tipo da da função.\n\n");
-    printf("\tSISTEMA DE PONTOS\n\tQuanto menos dicas você usa, mais pontos você ganha por acerto.\n\n");
+    printf("\tSISTEMA DE PONTOS\n\tQuanto menos dicas você usa, mais pontos você ganha por acerto.\n\n\tAcerto sem erros: 4 pontos\n\tAcerto com um erro: 3 pontos\n\tAcerto com dois ou mais erros: 2 pontos\n\n");
 
     printf("Pressione ENTER para continuar.\n");
     getchar();
